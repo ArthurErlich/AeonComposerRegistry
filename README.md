@@ -30,3 +30,9 @@ bin/console plugin:install --activate AeonComposerRegistry
 ## License
 
 MIT
+
+## Versioning
+
+[Semantic Versioning](https://semver.org/). A change of the supported Shopware version (the
+`shopware/core` constraint in `composer.json`, e.g. `~6.7.0` → `~6.8.0`) is always a **MAJOR** bump.
+Every bump needs a matching `CHANGELOG.md` entry.
