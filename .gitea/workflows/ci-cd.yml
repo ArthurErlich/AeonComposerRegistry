@@ -53,8 +53,12 @@ jobs:
           zip: ${{ steps.build.outputs.zip }}
           composer-zip: ${{ steps.build.outputs.composer-zip }}
 
-      - if: github.event_name == 'push'
-        uses: https://git.arthurerlich.de/haylan/shopware-plugin-ci/protect-branches@v1
+  # Own job so the protection is (re)applied even when a push fails lint or build.
+  protect-branches:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://git.arthurerlich.de/haylan/shopware-plugin-ci/protect-branches@v1
         with:
           token: ${{ secrets.RELEASE_TOKEN }}
           pattern: 'main*'
