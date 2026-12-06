@@ -49,16 +49,10 @@ class RegistryConfig
             throw new \InvalidArgumentException('Registry URL must be a valid https:// URL.');
         }
 
-        $composer = $this->readComposer();
-        $repos = $composer->repositories ?? [];
-        if (!\is_array($repos)) {
-            // ponytail: keyed-object `repositories` form is not supported, the project uses the list form
-            throw new \RuntimeException('composer.json "repositories" must be a list.');
-        }
+        $repos = $this->readRepositories();
         if (!\in_array($url, array_map(static fn ($r) => \is_object($r) ? rtrim((string) ($r->url ?? ''), '/') : null, $repos), true)) {
             $repos[] = (object) ['type' => 'composer', 'url' => $url];
-            $composer->repositories = $repos;
-            $this->writeComposer($composer);
+            $this->writeRepositories($repos);
         }
 
         if ($token !== null && $token !== '') {
@@ -71,12 +65,10 @@ class RegistryConfig
 
     public function remove(string $url): void
     {
-        $composer = $this->readComposer();
-        $composer->repositories = array_values(array_filter(
-            $composer->repositories ?? [],
+        $this->writeRepositories(array_values(array_filter(
+            $this->readRepositories(),
             static fn ($r) => !(\is_object($r) && ($r->type ?? null) === 'composer' && rtrim((string) ($r->url ?? ''), '/') === rtrim($url, '/')),
-        ));
-        $this->writeComposer($composer);
+        )));
 
         // Drop credentials only when no other registry still lives on that host.
         $host = self::host($url);
@@ -102,9 +94,30 @@ class RegistryConfig
         return json_decode((string) file_get_contents($this->projectDir . '/composer.json'), false, 512, \JSON_THROW_ON_ERROR);
     }
 
-    private function writeComposer(\stdClass $composer): void
+    /**
+     * @return list<mixed>
+     */
+    private function readRepositories(): array
     {
-        file_put_contents($this->projectDir . '/composer.json', JsonFile::encode($composer) . "\n");
+        $repos = $this->readComposer()->repositories ?? [];
+        if (!\is_array($repos)) {
+            // ponytail: keyed-object `repositories` form is not supported, the project uses the list form
+            throw new \RuntimeException('composer.json "repositories" must be a list.');
+        }
+
+        return $repos;
+    }
+
+    /**
+     * Replaces only the `repositories` key through Composer's own manipulator (same path as
+     * `composer config`), so the rest of composer.json keeps its formatting.
+     *
+     * @param list<mixed> $repositories
+     */
+    private function writeRepositories(array $repositories): void
+    {
+        $source = new JsonConfigSource(new JsonFile($this->projectDir . '/composer.json'));
+        $repositories === [] ? $source->removeProperty('repositories') : $source->addProperty('repositories', $repositories);
     }
 
     /**

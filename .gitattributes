@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+# Not shipped in the plugin zip / Composer package (the CI build uses git archive).
+/.gitattributes                                     export-ignore
+/.gitignore                                         export-ignore
+/.gitea                                             export-ignore
+/.config                                            export-ignore
+/tests                                              export-ignore
+/phpunit.xml                                        export-ignore

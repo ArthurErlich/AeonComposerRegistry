@@ -43,8 +43,8 @@ class PackageCatalog
             return;
         }
         $home = $projectDir . '/var/cache/composer';
+        // No putenv(): Composer runs in-process and Platform::getEnv() reads $_SERVER first.
         $_SERVER['COMPOSER_HOME'] = $_ENV['COMPOSER_HOME'] = $home;
-        putenv('COMPOSER_HOME=' . $home);
     }
 
     /**
@@ -63,7 +63,8 @@ class PackageCatalog
         $http = Factory::createHttpDownloader($io, $config);
 
         $installed = [];
-        foreach ($this->pluginRepository->search(new Criteria(), $context)->getEntities() as $plugin) {
+        $plugins = $this->pluginRepository->search(new Criteria(), $context)->getEntities();
+        foreach ($plugins as $plugin) {
             if ($plugin->getComposerName() !== null) {
                 $installed[$plugin->getComposerName()] = $plugin;
             }

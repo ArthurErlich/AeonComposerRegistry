@@ -43,7 +43,8 @@ class RegistryTest extends TestCase
         static::assertSame([['url' => 'https://git.example.com/api/packages/me/composer', 'hasAuth' => true]], $config->list());
         $auth = json_decode((string) file_get_contents($dir . '/auth.json'), true);
         static::assertSame(['username' => 'me', 'password' => 'secret'], $auth['http-basic']['git.example.com']);
-        static::assertStringContainsString('"empty": {}', (string) file_get_contents($dir . '/composer.json'));
+        // Only `repositories` is rewritten; the rest keeps its exact bytes (and `{}` stays an object).
+        static::assertStringStartsWith('{"require":{"php":"^8.2"},"extra":{"empty":{}},', (string) file_get_contents($dir . '/composer.json'));
 
         $config->remove('https://git.example.com/api/packages/me/composer');
         static::assertSame([], $config->list());
