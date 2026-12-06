@@ -4,6 +4,10 @@
             "mainMenuItemGeneral": "Composer Registries",
             "descriptionTextModule": "Install and update extensions from your own Composer registries"
         },
+        "tabs": {
+            "management": "Management",
+            "registries": "Registries"
+        },
         "packages": {
             "title": "Extensions",
             "columnName": "Extension",
@@ -15,8 +19,15 @@
             "buttonUpdate": "Update",
             "statusActive": "Active",
             "statusInactive": "Installed, inactive",
+            "buttonConvert": "Convert",
+            "statusLocal": "Present locally",
+            "statusLocalHelp": "This plugin lives in custom/plugins. Convert it to let the registry manage it via Composer.",
             "incompatible": "{version} needs another Shopware version",
-            "empty": "No Shopware extensions found in the configured registries."
+            "empty": "No Shopware-compatible extensions found in the configured registries.",
+            "searchPlaceholder": "Search extensions…",
+            "buttonInstallSelected": "Install selected | Install 1 selected | Install {count} selected",
+            "noMatch": "No compatible extension matches your search.",
+            "statusNotInstalled": "Not installed"
         },
         "registries": {
             "title": "Registries",
@@ -31,6 +42,30 @@
             "fieldUsernameHelp": "With a username the token is stored as HTTP basic auth (Gitea), without as bearer token.",
             "fieldToken": "Token (optional)",
             "empty": "No registries configured."
+        },
+        "convert": {
+            "title": "Convert to registry-managed plugin",
+            "text": "\"{name}\" ({installed}) is replaced by version {version} from the registry, installed via Composer. Install state and data are kept. A ZIP backup of the local folder is kept in the plugin's private file storage (replaced-plugins/) before the folder is removed from custom/plugins."
+        },
+        "detail": {
+            "infoTitle": "Information",
+            "changelogTitle": "Changelog",
+            "changelogEmpty": "This version ships no changelog.",
+            "distError": "The package archive could not be read:",
+            "installedMarker": "installed",
+            "package": "Composer package",
+            "status": "Status",
+            "installedVersion": "Installed version",
+            "availableVersion": "Available version",
+            "noCompatible": "none compatible with this Shopware version",
+            "newestVersion": "Newest version (needs another Shopware version)",
+            "releaseDate": "Released",
+            "installedAt": "Installed at",
+            "upgradedAt": "Last updated",
+            "authors": "Authors",
+            "license": "License",
+            "homepage": "Homepage",
+            "registry": "Registry"
         }
     }
 }

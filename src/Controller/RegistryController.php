@@ -3,6 +3,8 @@
 namespace AeonComposerRegistry\Controller;
 
 use AeonComposerRegistry\Service\PackageCatalog;
+use AeonComposerRegistry\Service\PackageDetails;
+use AeonComposerRegistry\Service\PluginConverter;
 use AeonComposerRegistry\Service\RegistryConfig;
 use Composer\IO\NullIO;
 use Shopware\Core\Framework\Context;
@@ -40,6 +42,8 @@ class RegistryController
         private readonly string $projectDir,
         private readonly RegistryConfig $registries,
         private readonly PackageCatalog $catalog,
+        private readonly PluginConverter $converter,
+        private readonly PackageDetails $details,
         private readonly CommandExecutor $composer,
         private readonly PluginService $pluginService,
         private readonly EntityRepository $pluginRepository,
@@ -102,6 +106,28 @@ class RegistryController
         return new JsonResponse($this->catalog->list($context));
     }
 
+    #[Route(
+        path: '/api/_action/aeon-composer-registry/packages/detail',
+        name: 'api.action.aeon_composer_registry.packages.detail',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['aeon_composer_registry.viewer']],
+        methods: ['GET'],
+    )]
+    public function packageDetail(Request $request, Context $context): JsonResponse
+    {
+        $name = (string) $request->query->get('name', '');
+        $locale = (string) $request->query->get('locale', '');
+        if (!preg_match(self::PACKAGE_PATTERN, $name)) {
+            return new JsonResponse(['errors' => [['detail' => 'Invalid package name.']]], Response::HTTP_BAD_REQUEST);
+        }
+
+        $detail = $this->details->get($name, preg_match('/^[a-z]{2}-[A-Z]{2}$/', $locale) ? $locale : '', $context);
+        if ($detail === null) {
+            return new JsonResponse(['errors' => [['detail' => 'Package not found in the configured registries.']]], Response::HTTP_NOT_FOUND);
+        }
+
+        return new JsonResponse($detail);
+    }
+
     /**
      * `composer require <package>:^<version>` — installs a new package or moves an installed one
      * to the new version, then refreshes Shopware's plugin list so the upgrade version is known.
@@ -114,18 +140,99 @@ class RegistryController
     )]
     public function require(Request $request, Context $context): JsonResponse
     {
-        $package = (string) $request->request->get('package', '');
-        $version = (string) $request->request->get('version', '');
-        if (!preg_match(self::PACKAGE_PATTERN, $package) || !preg_match(self::VERSION_PATTERN, $version)) {
+        $invalid = $this->validate($request);
+        if ($invalid !== null) {
+            return $invalid;
+        }
+        $package = (string) $request->request->get('package');
+        if ($package === PackageCatalog::SELF && !$this->selfIsComposerManaged($context)) {
+            return new JsonResponse(['errors' => [['detail' => 'This plugin is not installed via Composer and cannot update itself.']]], Response::HTTP_BAD_REQUEST);
+        }
+
+        $this->composerRequire($package, (string) $request->request->get('version'));
+
+        return $this->result($package, $context);
+    }
+
+    /**
+     * Turns a custom/plugins plugin into a registry-managed one: local folder moved to a backup,
+     * `composer require` from the registry, plugin refresh. Same technical name, so the plugin
+     * keeps its install state and data; the client runs core's update if the version changed.
+     */
+    #[Route(
+        path: '/api/_action/aeon-composer-registry/convert',
+        name: 'api.action.aeon_composer_registry.convert',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['aeon_composer_registry.editor', 'system.plugin_maintain']],
+        methods: ['POST'],
+    )]
+    public function convert(Request $request, Context $context): JsonResponse
+    {
+        $invalid = $this->validate($request);
+        if ($invalid !== null) {
+            return $invalid;
+        }
+        $package = (string) $request->request->get('package');
+        $version = (string) $request->request->get('version');
+        if ($package === PackageCatalog::SELF) {
+            return new JsonResponse(['errors' => [['detail' => 'This plugin cannot convert itself.']]], Response::HTTP_BAD_REQUEST);
+        }
+
+        $plugin = $this->pluginRepository->search(
+            (new Criteria())->addFilter(new EqualsFilter('name', (string) $request->request->get('technicalName', ''))),
+            $context,
+        )->getEntities()->first();
+        try {
+            $backup = $this->converter->convert(
+                (string) $plugin?->getPath(),
+                fn () => $this->composerRequire($package, $version),
+            );
+        } catch (\InvalidArgumentException $e) {
+            return new JsonResponse(['errors' => [['detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
+        }
+
+        return $this->result($package, $context, ['backup' => $backup]);
+    }
+
+    /**
+     * A custom/plugins checkout of this plugin must not be shadowed by a vendor copy (see PluginConverter).
+     */
+    private function selfIsComposerManaged(Context $context): bool
+    {
+        $self = $this->pluginRepository->search(
+            (new Criteria())->addFilter(new EqualsFilter('composerName', PackageCatalog::SELF)),
+            $context,
+        )->getEntities()->first();
+
+        return str_starts_with((string) $self?->getPath(), 'vendor/');
+    }
+
+    private function validate(Request $request): ?JsonResponse
+    {
+        if (!preg_match(self::PACKAGE_PATTERN, (string) $request->request->get('package', ''))
+            || !preg_match(self::VERSION_PATTERN, (string) $request->request->get('version', ''))) {
             return new JsonResponse(['errors' => [['detail' => 'Invalid package name or version.']]], Response::HTTP_BAD_REQUEST);
         }
 
+        return null;
+    }
+
+    private function composerRequire(string $package, string $version): void
+    {
         PackageCatalog::ensureComposerHome($this->projectDir);
         // ponytail: synchronous like core's own CommandExecutor usage; move to the message queue if it times out behind a proxy
         set_time_limit(0);
         ignore_user_abort(true);
 
         $this->composer->require($package . ':^' . ltrim($version, 'v'), $package);
+    }
+
+    /**
+     * Refreshes Shopware's plugin list so the new version shows up as `upgradeVersion`.
+     *
+     * @param array<string, mixed> $extra
+     */
+    private function result(string $package, Context $context, array $extra = []): JsonResponse
+    {
         $this->pluginService->refreshPlugins($context, new NullIO());
 
         $plugin = $this->pluginRepository->search(
@@ -137,6 +244,7 @@ class RegistryController
             'technicalName' => $plugin?->getName(),
             'isInstalled' => $plugin?->getInstalledAt() !== null,
             'isActive' => $plugin?->getActive() ?? false,
-        ]);
+            'upgradeVersion' => $plugin?->getUpgradeVersion(),
+        ] + $extra);
     }
 }

@@ -6,6 +6,10 @@ Shopware.Component.register(
     'aeon-composer-registry-index',
     () => import('./page/aeon-composer-registry-index')
 );
+Shopware.Component.register(
+    'aeon-composer-registry-detail',
+    () => import('./page/aeon-composer-registry-detail')
+);
 
 Shopware.Module.register('aeon-composer-registry', {
     type: 'plugin',
@@ -26,6 +30,15 @@ Shopware.Module.register('aeon-composer-registry', {
             path: 'index',
             meta: {
                 parentPath: 'sw.settings.index.system',
+                privilege: 'aeon_composer_registry.viewer',
+            },
+        },
+        // Composer names contain a slash, hence two params.
+        detail: {
+            component: 'aeon-composer-registry-detail',
+            path: 'detail/:vendor/:package',
+            meta: {
+                parentPath: 'aeon.composer.registry.index',
                 privilege: 'aeon_composer_registry.viewer',
             },
         },

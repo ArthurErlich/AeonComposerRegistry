@@ -3,7 +3,7 @@
     "description": "Install and update Shopware extensions from your own Composer registries.",
     "type": "shopware-platform-plugin",
     "license": "MIT",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "keywords": [
         "shopware",
         "shopware6",

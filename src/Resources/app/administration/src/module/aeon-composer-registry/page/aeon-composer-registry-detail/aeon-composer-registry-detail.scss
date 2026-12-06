@@ -1,0 +1,101 @@
+.aeon-composer-registry-detail {
+    // Logo left, name centered: equal side columns keep the title on the card's center line.
+    &__header {
+        display: grid;
+        grid-template-columns: 80px 1fr 80px;
+        gap: var(--scale-size-16);
+        align-items: center;
+    }
+
+    &__logo {
+        width: 80px;
+        height: 80px;
+        object-fit: contain;
+        border-radius: var(--border-radius-default);
+
+        &--placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--color-icon-primary-default);
+            background-color: var(--color-elevation-surface-sunken);
+        }
+    }
+
+    &__title {
+        text-align: center;
+
+        h1 {
+            margin: 0;
+            font-size: var(--font-size-l);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        p {
+            margin: var(--scale-size-4) 0 0;
+            font-size: var(--font-size-xs);
+            color: var(--color-text-secondary-default);
+        }
+    }
+
+    &__description {
+        margin-top: var(--scale-size-24);
+        color: var(--color-text-secondary-default);
+        text-align: center;
+    }
+
+    // Description list rows run edge to edge, like the grids on the list page.
+    &__flush-card .mt-card__content {
+        padding: 0;
+    }
+
+    &__release {
+        & + & {
+            margin-top: var(--scale-size-24);
+            padding-top: var(--scale-size-24);
+            border-top: 1px solid var(--color-border-secondary-default);
+        }
+
+        h3 {
+            display: flex;
+            gap: var(--scale-size-8);
+            align-items: baseline;
+            margin: 0 0 var(--scale-size-8);
+            font-size: var(--font-size-m);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        h4 {
+            margin: var(--scale-size-12) 0 var(--scale-size-4);
+            font-size: var(--font-size-xs);
+            font-weight: var(--font-weight-semibold);
+            color: var(--color-text-secondary-default);
+        }
+
+        ul {
+            margin: 0;
+            padding-left: var(--scale-size-20);
+        }
+
+        li + li {
+            margin-top: var(--scale-size-4);
+        }
+    }
+
+    &__release-date,
+    &__empty {
+        font-size: var(--font-size-xs);
+        font-weight: normal;
+        color: var(--color-text-secondary-default);
+    }
+
+    &__installed {
+        padding: 0 var(--scale-size-8);
+        font-size: var(--font-size-xxs);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-text-brand-default);
+        background-color: var(--color-background-brand-default);
+        border-radius: var(--border-radius-default);
+        opacity: 0.9;
+    }
+}

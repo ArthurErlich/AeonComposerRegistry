@@ -12,12 +12,18 @@ use Composer\Json\JsonFile;
  */
 class RegistryConfig
 {
+    /**
+     * host + path prefixes that are not plugin registries: packagist (too big to list) and
+     * Shopware's conflicts repository (one metapackage, no plugins). Hidden, so they can't be removed here either.
+     */
+    private const IGNORED = ['repo.packagist.org', 'packagist.org', 'shopware.github.io/conflicts'];
+
     public function __construct(private readonly string $projectDir)
     {
     }
 
     /**
-     * Every `type: composer` repository except packagist (too big to list, and not a private registry).
+     * Every `type: composer` repository except the IGNORED ones.
      *
      * @return list<array{url: string, hasAuth: bool}>
      */
@@ -29,10 +35,10 @@ class RegistryConfig
             if (!\is_object($repo) || ($repo->type ?? null) !== 'composer' || !\is_string($repo->url ?? null)) {
                 continue;
             }
-            $host = self::host($repo->url);
-            if ($host === 'repo.packagist.org' || $host === 'packagist.org') {
+            if (self::isIgnored($repo->url)) {
                 continue;
             }
+            $host = self::host($repo->url);
             $registries[] = [
                 'url' => $repo->url,
                 'hasAuth' => isset($auth['http-basic'][$host]) || isset($auth['bearer'][$host]),
@@ -81,6 +87,18 @@ class RegistryConfig
             $this->authSource()->removeConfigSetting('http-basic.' . $host);
             $this->authSource()->removeConfigSetting('bearer.' . $host);
         }
+    }
+
+    public static function isIgnored(string $url): bool
+    {
+        $target = self::host($url) . rtrim((string) parse_url($url, \PHP_URL_PATH), '/');
+        foreach (self::IGNORED as $ignored) {
+            if ($target === $ignored || str_starts_with($target, $ignored . '/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function host(string $url): string

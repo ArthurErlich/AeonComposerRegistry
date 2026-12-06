@@ -1,0 +1,94 @@
+{% block aeon_composer_registry_detail %}
+<sw-page class="aeon-composer-registry-detail">
+    <template #smart-bar-header>
+        <h2>{{ title }}</h2>
+    </template>
+
+    <template #content>
+        <sw-card-view>
+            {% block aeon_composer_registry_detail_header %}
+            <mt-card position-identifier="aeon-composer-registry-detail-header" :is-loading="isLoading">
+                <div class="aeon-composer-registry-detail__header">
+                    <img
+                        v-if="detail && detail.icon"
+                        class="aeon-composer-registry-detail__logo"
+                        :src="`data:image/png;base64,${detail.icon}`"
+                        alt=""
+                    >
+                    <div v-else class="aeon-composer-registry-detail__logo aeon-composer-registry-detail__logo--placeholder">
+                        <mt-icon name="regular-plug" size="32px" />
+                    </div>
+
+                    <div class="aeon-composer-registry-detail__title">
+                        <h1>{{ title }}</h1>
+                        <p>{{ packageName }}</p>
+                    </div>
+                </div>
+
+                <p v-if="description" class="aeon-composer-registry-detail__description">
+                    {{ description }}
+                </p>
+            </mt-card>
+            {% endblock %}
+
+            {% block aeon_composer_registry_detail_info %}
+            <mt-card
+                v-if="detail"
+                class="aeon-composer-registry-detail__flush-card"
+                position-identifier="aeon-composer-registry-detail-info"
+                :title="$tc('aeon-composer-registry.detail.infoTitle')"
+            >
+                <sw-description-list grid="220px 1fr">
+                    <template v-for="row in infoRows" :key="row.label">
+                        <dt>{{ row.label }}</dt>
+                        <dd>
+                            <a v-if="row.href" :href="row.href" target="_blank" rel="noopener noreferrer">{{ row.value }}</a>
+                            <template v-else>{{ row.value }}</template>
+                        </dd>
+                    </template>
+                </sw-description-list>
+            </mt-card>
+            {% endblock %}
+
+            {% block aeon_composer_registry_detail_changelog %}
+            <mt-card
+                v-if="detail"
+                position-identifier="aeon-composer-registry-detail-changelog"
+                :title="$tc('aeon-composer-registry.detail.changelogTitle')"
+            >
+                <mt-banner v-if="detail.distError" variant="attention">
+                    {{ $tc('aeon-composer-registry.detail.distError') }} {{ detail.distError }}
+                </mt-banner>
+
+                <p v-else-if="detail.changelog.length === 0" class="aeon-composer-registry-detail__empty">
+                    {{ $tc('aeon-composer-registry.detail.changelogEmpty') }}
+                </p>
+
+                <section
+                    v-for="release in detail.changelog"
+                    :key="release.version"
+                    class="aeon-composer-registry-detail__release"
+                >
+                    <h3>
+                        {{ release.version }}
+                        <span v-if="release.date" class="aeon-composer-registry-detail__release-date">
+                            {{ formatDate(release.date) }}
+                        </span>
+                        <span v-if="release.version === detail.installedVersion" class="aeon-composer-registry-detail__installed">
+                            {{ $tc('aeon-composer-registry.detail.installedMarker') }}
+                        </span>
+                    </h3>
+
+                    <template v-for="(group, index) in release.groups" :key="index">
+                        <h4 v-if="group.title">{{ group.title }}</h4>
+                        <ul>
+                            <li v-for="(item, itemIndex) in group.items" :key="itemIndex">{{ item }}</li>
+                        </ul>
+                    </template>
+                </section>
+            </mt-card>
+            {% endblock %}
+        </sw-card-view>
+    </template>
+</sw-page>
+{% endblock %}
