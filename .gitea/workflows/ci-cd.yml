@@ -1,0 +1,64 @@
+# Shopware plugin CI/CD. Logic lives in https://git.arthurerlich.de/haylan/shopware-plugin-ci (pinned to @v1).
+#
+# Pull request into main*  -> version/changelog gate, lint + coding standards, dockware build
+# Push to main*            -> same build, then Gitea release + tag v<version> + Composer package,
+#                             and the "main*" branch protection is (re)applied
+#
+# main* = main, main-sw-6-6, ...: one main branch per supported Shopware line, each with its own
+# require.shopware/core constraint, which picks the dockware image.
+#
+# Secret RELEASE_TOKEN: personal access token with write:repository + write:package
+# (repo or user level). GITEA_TOKEN cannot publish packages or edit branch protection.
+name: ci-cd
+
+on:
+  pull_request:
+    branches: ['main*']
+  push:
+    branches: ['main*']
+
+# Never run two releases of one branch at once.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://git.arthurerlich.de/haylan/shopware-plugin-ci/version-check@v1
+        with:
+          # On push the tag may exist from a half-finished run; release is idempotent, so only PRs fail.
+          require-unreleased: ${{ github.event_name == 'pull_request' }}
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://git.arthurerlich.de/haylan/shopware-plugin-ci/lint@v1
+
+  package:
+    needs: [version-check, lint]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: build
+        uses: https://git.arthurerlich.de/haylan/shopware-plugin-ci/build@v1
+
+      - if: github.event_name == 'push'
+        uses: https://git.arthurerlich.de/haylan/shopware-plugin-ci/release@v1
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+          zip: ${{ steps.build.outputs.zip }}
+          composer-zip: ${{ steps.build.outputs.composer-zip }}
+
+      - if: github.event_name == 'push'
+        uses: https://git.arthurerlich.de/haylan/shopware-plugin-ci/protect-branches@v1
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+          pattern: 'main*'
+          checks: |
+            ci-cd / version-check (pull_request)
+            ci-cd / lint (pull_request)
+            ci-cd / package (pull_request)
