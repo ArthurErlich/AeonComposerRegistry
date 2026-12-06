@@ -1,0 +1,120 @@
+{% block aeon_composer_registry_index %}
+<sw-page class="aeon-composer-registry-index">
+    <template #smart-bar-actions>
+        <mt-button variant="secondary" :is-loading="isLoadingPackages" @click="loadPackages">
+            {{ $tc('aeon-composer-registry.packages.buttonRefresh') }}
+        </mt-button>
+    </template>
+
+    <template #content>
+        <sw-card-view>
+            {% block aeon_composer_registry_index_packages %}
+            <sw-card :title="$tc('aeon-composer-registry.packages.title')" :is-loading="isLoadingPackages">
+                <mt-banner
+                    v-for="(message, url) in registryErrors"
+                    :key="url"
+                    variant="critical"
+                    :title="url"
+                >
+                    {{ message }}
+                </mt-banner>
+
+                <sw-data-grid
+                    :data-source="packages"
+                    :columns="packageColumns"
+                    :compact-mode="false"
+                    :show-selection="false"
+                    :show-actions="false"
+                    identifier="name"
+                >
+                    <template #column-label="{ item }">
+                        <div :title="localized(item.description, '')">
+                            <div><strong>{{ localized(item.label, item.name) }}</strong></div>
+                            <div><small>{{ item.name }}</small></div>
+                        </div>
+                    </template>
+
+                    <template #column-installedVersion="{ item }">
+                        {{ item.installedVersion ?? '–' }}
+                    </template>
+
+                    <template #column-latestVersion="{ item }">
+                        <span v-if="item.latestVersion">{{ item.latestVersion }}</span>
+                        <span v-else>–</span>
+                        <div v-if="item.newestVersion !== item.latestVersion">
+                            <small>{{ $tc('aeon-composer-registry.packages.incompatible', 0, { version: item.newestVersion }) }}</small>
+                        </div>
+                    </template>
+
+                    <template #column-status="{ item }">
+                        <mt-button
+                            v-if="canEdit && actionLabel(item)"
+                            size="small"
+                            variant="primary"
+                            :is-loading="busyPackage === item.name"
+                            :disabled="busyPackage !== null"
+                            @click="onRequire(item)"
+                        >
+                            {{ actionLabel(item) }}
+                        </mt-button>
+                        <span v-else-if="item.isActive">{{ $tc('aeon-composer-registry.packages.statusActive') }}</span>
+                        <span v-else-if="item.isInstalled">{{ $tc('aeon-composer-registry.packages.statusInactive') }}</span>
+                    </template>
+
+                    <template #empty-state>
+                        {{ $tc('aeon-composer-registry.packages.empty') }}
+                    </template>
+                </sw-data-grid>
+            </sw-card>
+            {% endblock %}
+
+            {% block aeon_composer_registry_index_registries %}
+            <sw-card :title="$tc('aeon-composer-registry.registries.title')" :is-loading="isLoadingRegistries">
+                <sw-data-grid
+                    :data-source="registries"
+                    :columns="registryColumns"
+                    :show-selection="false"
+                    :show-actions="canEdit"
+                    identifier="url"
+                >
+                    <template #column-hasAuth="{ item }">
+                        {{ item.hasAuth ? $tc('aeon-composer-registry.registries.authYes') : '–' }}
+                    </template>
+
+                    <template #actions="{ item }">
+                        <sw-context-menu-item variant="danger" @click="onRemoveRegistry(item.url)">
+                            {{ $tc('aeon-composer-registry.registries.buttonRemove') }}
+                        </sw-context-menu-item>
+                    </template>
+
+                    <template #empty-state>
+                        {{ $tc('aeon-composer-registry.registries.empty') }}
+                    </template>
+                </sw-data-grid>
+
+                <div v-if="canEdit" style="margin-top: 24px;">
+                    <mt-text-field
+                        v-model="form.url"
+                        :label="$tc('aeon-composer-registry.registries.fieldUrl')"
+                        placeholder="https://git.example.com/api/packages/owner/composer"
+                        :help-text="$tc('aeon-composer-registry.registries.fieldUrlHelp')"
+                    />
+                    <mt-text-field
+                        v-model="form.username"
+                        :label="$tc('aeon-composer-registry.registries.fieldUsername')"
+                        :help-text="$tc('aeon-composer-registry.registries.fieldUsernameHelp')"
+                    />
+                    <mt-password-field
+                        v-model="form.token"
+                        :label="$tc('aeon-composer-registry.registries.fieldToken')"
+                    />
+                    <mt-button variant="primary" :disabled="!form.url" @click="onAddRegistry">
+                        {{ $tc('aeon-composer-registry.registries.buttonAdd') }}
+                    </mt-button>
+                </div>
+            </sw-card>
+            {% endblock %}
+        </sw-card-view>
+    </template>
+</sw-page>
+{% endblock %}

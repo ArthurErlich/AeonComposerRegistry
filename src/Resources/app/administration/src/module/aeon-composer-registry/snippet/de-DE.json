@@ -1,0 +1,36 @@
+{
+    "aeon-composer-registry": {
+        "general": {
+            "mainMenuItemGeneral": "Composer-Registries",
+            "descriptionTextModule": "Erweiterungen aus eigenen Composer-Registries installieren und aktualisieren"
+        },
+        "packages": {
+            "title": "Erweiterungen",
+            "columnName": "Erweiterung",
+            "columnInstalled": "Installiert",
+            "columnLatest": "Verfügbar",
+            "columnStatus": "Status",
+            "buttonRefresh": "Aktualisieren",
+            "buttonInstall": "Installieren",
+            "buttonUpdate": "Update",
+            "statusActive": "Aktiv",
+            "statusInactive": "Installiert, inaktiv",
+            "incompatible": "{version} benötigt eine andere Shopware-Version",
+            "empty": "Keine Shopware-Erweiterungen in den eingerichteten Registries gefunden."
+        },
+        "registries": {
+            "title": "Registries",
+            "columnUrl": "URL",
+            "columnAuth": "Zugangsdaten",
+            "authYes": "hinterlegt",
+            "buttonAdd": "Registry hinzufügen",
+            "buttonRemove": "Entfernen",
+            "fieldUrl": "Composer-Repository-URL",
+            "fieldUrlHelp": "Gitea: https://<host>/api/packages/<owner>/composer",
+            "fieldUsername": "Benutzername (optional)",
+            "fieldUsernameHelp": "Mit Benutzername wird das Token als HTTP-Basic-Auth gespeichert (Gitea), ohne als Bearer-Token.",
+            "fieldToken": "Token (optional)",
+            "empty": "Keine Registries eingerichtet."
+        }
+    }
+}

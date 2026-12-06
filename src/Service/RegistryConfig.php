@@ -1,0 +1,124 @@
+<?php declare(strict_types=1);
+
+namespace AeonComposerRegistry\Service;
+
+use Composer\Config\JsonConfigSource;
+use Composer\Json\JsonFile;
+
+/**
+ * The project's own composer.json `repositories` list is the single source of truth:
+ * no plugin table to drift out of sync with what `composer` on the CLI sees.
+ * Credentials go to the project auth.json (gitignored), never back to the client.
+ */
+class RegistryConfig
+{
+    public function __construct(private readonly string $projectDir)
+    {
+    }
+
+    /**
+     * Every `type: composer` repository except packagist (too big to list, and not a private registry).
+     *
+     * @return list<array{url: string, hasAuth: bool}>
+     */
+    public function list(): array
+    {
+        $auth = $this->readAuth();
+        $registries = [];
+        foreach ($this->readComposer()->repositories ?? [] as $repo) {
+            if (!\is_object($repo) || ($repo->type ?? null) !== 'composer' || !\is_string($repo->url ?? null)) {
+                continue;
+            }
+            $host = self::host($repo->url);
+            if ($host === 'repo.packagist.org' || $host === 'packagist.org') {
+                continue;
+            }
+            $registries[] = [
+                'url' => $repo->url,
+                'hasAuth' => isset($auth['http-basic'][$host]) || isset($auth['bearer'][$host]),
+            ];
+        }
+
+        return $registries;
+    }
+
+    public function add(string $url, ?string $username, ?string $token): void
+    {
+        $url = rtrim(trim($url), '/');
+        if (filter_var($url, \FILTER_VALIDATE_URL) === false || parse_url($url, \PHP_URL_SCHEME) !== 'https') {
+            throw new \InvalidArgumentException('Registry URL must be a valid https:// URL.');
+        }
+
+        $composer = $this->readComposer();
+        $repos = $composer->repositories ?? [];
+        if (!\is_array($repos)) {
+            // ponytail: keyed-object `repositories` form is not supported, the project uses the list form
+            throw new \RuntimeException('composer.json "repositories" must be a list.');
+        }
+        if (!\in_array($url, array_map(static fn ($r) => \is_object($r) ? rtrim((string) ($r->url ?? ''), '/') : null, $repos), true)) {
+            $repos[] = (object) ['type' => 'composer', 'url' => $url];
+            $composer->repositories = $repos;
+            $this->writeComposer($composer);
+        }
+
+        if ($token !== null && $token !== '') {
+            $host = self::host($url);
+            $username !== null && $username !== ''
+                ? $this->authSource()->addConfigSetting('http-basic.' . $host, ['username' => $username, 'password' => $token])
+                : $this->authSource()->addConfigSetting('bearer.' . $host, $token);
+        }
+    }
+
+    public function remove(string $url): void
+    {
+        $composer = $this->readComposer();
+        $composer->repositories = array_values(array_filter(
+            $composer->repositories ?? [],
+            static fn ($r) => !(\is_object($r) && ($r->type ?? null) === 'composer' && rtrim((string) ($r->url ?? ''), '/') === rtrim($url, '/')),
+        ));
+        $this->writeComposer($composer);
+
+        // Drop credentials only when no other registry still lives on that host.
+        $host = self::host($url);
+        foreach ($this->list() as $registry) {
+            if (self::host($registry['url']) === $host) {
+                return;
+            }
+        }
+        if (is_file($this->projectDir . '/auth.json')) {
+            $this->authSource()->removeConfigSetting('http-basic.' . $host);
+            $this->authSource()->removeConfigSetting('bearer.' . $host);
+        }
+    }
+
+    public static function host(string $url): string
+    {
+        return strtolower((string) parse_url($url, \PHP_URL_HOST));
+    }
+
+    private function readComposer(): \stdClass
+    {
+        // Decoded as objects so empty `{}` survive the round trip (arrays would turn them into `[]`).
+        return json_decode((string) file_get_contents($this->projectDir . '/composer.json'), false, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    private function writeComposer(\stdClass $composer): void
+    {
+        file_put_contents($this->projectDir . '/composer.json', JsonFile::encode($composer) . "\n");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function readAuth(): array
+    {
+        $file = new JsonFile($this->projectDir . '/auth.json');
+
+        return $file->exists() ? $file->read() : [];
+    }
+
+    private function authSource(): JsonConfigSource
+    {
+        return new JsonConfigSource(new JsonFile($this->projectDir . '/auth.json'), true);
+    }
+}

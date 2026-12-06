@@ -1,0 +1,39 @@
+# PHP
+vendor/
+composer.phar
+.phpunit.result.cache
+.phpunit.cache/
+.php-cs-fixer.cache
+
+# Symfony / Shopware
+/var/
+/public/bundles/
+/public/assets/
+/custom/
+/src/Shopware/Platform
+
+# Frontend
+*.vite/
+**/public/administration/assets/
+**/public/static/js/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Agent skills (symlinked via skills.sh, tracked through skills-lock.json)
+/.agents/
+/.claude/
+/.qwen/
+/.opencode/
+/.scratch/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db

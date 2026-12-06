@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        bind:
+            string $projectDir: '%kernel.project_dir%'
+
+    AeonComposerRegistry\Service\RegistryConfig: ~
+    AeonComposerRegistry\Service\PackageCatalog: ~
+
+    AeonComposerRegistry\Controller\RegistryController:
+        public: true
