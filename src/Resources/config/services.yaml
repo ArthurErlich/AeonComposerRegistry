@@ -6,6 +6,10 @@ services:
 
     AeonComposerRegistry\Service\RegistryConfig: ~
     AeonComposerRegistry\Service\PackageCatalog: ~
+    AeonComposerRegistry\Service\PackageDetails:
+        arguments:
+            $cache: '@cache.object'
+
     AeonComposerRegistry\Service\PluginConverter:
         arguments:
             $aeonComposerRegistryFilesystemPrivate: '@aeon_composer_registry.filesystem.private'

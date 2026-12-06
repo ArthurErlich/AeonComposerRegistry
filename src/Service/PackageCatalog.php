@@ -2,6 +2,7 @@
 
 namespace AeonComposerRegistry\Service;
 
+use Composer\Config;
 use Composer\Factory;
 use Composer\InstalledVersions;
 use Composer\IO\NullIO;
@@ -10,6 +11,7 @@ use Composer\Package\PackageInterface;
 use Composer\Repository\ComposerRepository;
 use Composer\Semver\Comparator;
 use Composer\Semver\Constraint\Constraint;
+use Composer\Util\HttpDownloader;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -29,6 +31,11 @@ class PackageCatalog
      * core's update route then runs the lifecycle in a fresh request with the new code.
      */
     public const SELF = 'arthurerlich/aeon-composer-registry';
+
+    /**
+     * @var array{0: NullIO, 1: Config, 2: HttpDownloader}|null
+     */
+    private ?array $composer = null;
 
     /**
      * @param EntityRepository<PluginCollection> $pluginRepository
@@ -59,16 +66,6 @@ class PackageCatalog
      */
     public function list(Context $context): array
     {
-        self::ensureComposerHome($this->projectDir);
-        $io = new NullIO();
-        $config = Factory::createConfig($io, $this->projectDir);
-        $authFile = new JsonFile($this->projectDir . '/auth.json');
-        if ($authFile->exists()) {
-            $config->merge(['config' => $authFile->read()], $authFile->getPath());
-        }
-        $io->loadConfiguration($config);
-        $http = Factory::createHttpDownloader($io, $config);
-
         $installed = [];
         $byTechnicalName = [];
         $plugins = $this->pluginRepository->search(new Criteria(), $context)->getEntities();
@@ -84,7 +81,7 @@ class PackageCatalog
         $errors = [];
         foreach ($this->registries->list() as $registry) {
             try {
-                $repo = new ComposerRepository(['url' => $registry['url']], $io, $config, $http);
+                $repo = $this->repository($registry['url']);
                 foreach ($repo->getPackageNames() as $name) {
                     if (isset($packages[$name])) {
                         continue; // first registry wins, same as composer's own repository priority
@@ -128,6 +125,33 @@ class PackageCatalog
      */
     public static function describe(string $name, array $versions, string $coreVersion): ?array
     {
+        $picked = self::pick($versions, $coreVersion);
+        if ($picked === null) {
+            return null;
+        }
+        [$latest, $newest] = $picked;
+
+        $shown = $latest ?? $newest;
+        $extra = $shown->getExtra();
+        $class = $extra['shopware-plugin-class'] ?? null;
+
+        return [
+            'name' => $name,
+            'technicalName' => \is_string($class) ? substr((string) strrchr('\\' . $class, '\\'), 1) : null,
+            'label' => $extra['label'] ?? [],
+            'description' => $extra['description'] ?? [],
+            'latestVersion' => $latest?->getPrettyVersion(),
+            'newestVersion' => $newest->getPrettyVersion(),
+        ];
+    }
+
+    /**
+     * @param array<PackageInterface> $versions
+     *
+     * @return array{0: PackageInterface|null, 1: PackageInterface}|null [newest compatible stable, newest stable]
+     */
+    public static function pick(array $versions, string $coreVersion): ?array
+    {
         $versions = array_filter(
             $versions,
             static fn (PackageInterface $p) => $p->getType() === self::PLUGIN_TYPE && $p->getStability() === 'stable',
@@ -138,26 +162,48 @@ class PackageCatalog
         usort($versions, static fn (PackageInterface $a, PackageInterface $b) => version_compare($b->getVersion(), $a->getVersion()));
 
         $core = new Constraint('==', $coreVersion);
-        $latest = null;
         foreach ($versions as $version) {
             $requires = $version->getRequires()['shopware/core'] ?? null;
             if ($requires === null || $requires->getConstraint()->matches($core)) {
-                $latest = $version;
-                break;
+                return [$version, $versions[0]];
             }
         }
 
-        $shown = $latest ?? $versions[0];
-        $extra = $shown->getExtra();
-        $class = $extra['shopware-plugin-class'] ?? null;
+        return [null, $versions[0]];
+    }
 
-        return [
-            'name' => $name,
-            'technicalName' => \is_string($class) ? substr((string) strrchr('\\' . $class, '\\'), 1) : null,
-            'label' => $extra['label'] ?? [],
-            'description' => $extra['description'] ?? [],
-            'latestVersion' => $latest?->getPrettyVersion(),
-            'newestVersion' => $versions[0]->getPrettyVersion(),
-        ];
+    public function repository(string $url): ComposerRepository
+    {
+        [$io, $config, $http] = $this->composer();
+
+        return new ComposerRepository(['url' => $url], $io, $config, $http);
+    }
+
+    /**
+     * Downloads with the registry credentials from auth.json (same as `composer` would).
+     */
+    public function download(string $url): string
+    {
+        return (string) $this->composer()[2]->get($url)->getBody();
+    }
+
+    /**
+     * @return array{0: NullIO, 1: Config, 2: HttpDownloader}
+     */
+    private function composer(): array
+    {
+        if ($this->composer !== null) {
+            return $this->composer;
+        }
+        self::ensureComposerHome($this->projectDir);
+        $io = new NullIO();
+        $config = Factory::createConfig($io, $this->projectDir);
+        $authFile = new JsonFile($this->projectDir . '/auth.json');
+        if ($authFile->exists()) {
+            $config->merge(['config' => $authFile->read()], $authFile->getPath());
+        }
+        $io->loadConfiguration($config);
+
+        return $this->composer = [$io, $config, Factory::createHttpDownloader($io, $config)];
     }
 }

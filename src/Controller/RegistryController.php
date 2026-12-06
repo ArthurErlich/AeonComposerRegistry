@@ -3,6 +3,7 @@
 namespace AeonComposerRegistry\Controller;
 
 use AeonComposerRegistry\Service\PackageCatalog;
+use AeonComposerRegistry\Service\PackageDetails;
 use AeonComposerRegistry\Service\PluginConverter;
 use AeonComposerRegistry\Service\RegistryConfig;
 use Composer\IO\NullIO;
@@ -42,6 +43,7 @@ class RegistryController
         private readonly RegistryConfig $registries,
         private readonly PackageCatalog $catalog,
         private readonly PluginConverter $converter,
+        private readonly PackageDetails $details,
         private readonly CommandExecutor $composer,
         private readonly PluginService $pluginService,
         private readonly EntityRepository $pluginRepository,
@@ -102,6 +104,28 @@ class RegistryController
     public function listPackages(Context $context): JsonResponse
     {
         return new JsonResponse($this->catalog->list($context));
+    }
+
+    #[Route(
+        path: '/api/_action/aeon-composer-registry/packages/detail',
+        name: 'api.action.aeon_composer_registry.packages.detail',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['aeon_composer_registry.viewer']],
+        methods: ['GET'],
+    )]
+    public function packageDetail(Request $request, Context $context): JsonResponse
+    {
+        $name = (string) $request->query->get('name', '');
+        $locale = (string) $request->query->get('locale', '');
+        if (!preg_match(self::PACKAGE_PATTERN, $name)) {
+            return new JsonResponse(['errors' => [['detail' => 'Invalid package name.']]], Response::HTTP_BAD_REQUEST);
+        }
+
+        $detail = $this->details->get($name, preg_match('/^[a-z]{2}-[A-Z]{2}$/', $locale) ? $locale : '', $context);
+        if ($detail === null) {
+            return new JsonResponse(['errors' => [['detail' => 'Package not found in the configured registries.']]], Response::HTTP_NOT_FOUND);
+        }
+
+        return new JsonResponse($detail);
     }
 
     /**

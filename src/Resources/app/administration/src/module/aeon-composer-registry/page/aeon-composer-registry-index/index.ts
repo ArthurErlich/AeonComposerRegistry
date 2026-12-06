@@ -1,38 +1,19 @@
 import template from './aeon-composer-registry-index.html.twig';
 import './aeon-composer-registry-index.scss';
+import {
+    BASE,
+    type Package,
+    errorDetail,
+    headers,
+    http,
+    localized,
+} from '../../api';
 
 const { Mixin } = Shopware;
-const BASE = '/_action/aeon-composer-registry';
 
 interface Registry {
     url: string;
     hasAuth: boolean;
-}
-
-interface Package {
-    name: string;
-    label: Record<string, string>;
-    description: Record<string, string>;
-    latestVersion: string | null;
-    newestVersion: string;
-    registry: string;
-    technicalName: string | null;
-    installedVersion: string | null;
-    isInstalled: boolean;
-    isActive: boolean;
-    isLocal: boolean;
-    isSelf: boolean;
-    updateAvailable: boolean;
-}
-
-function http() {
-    return Shopware.Application.getContainer('init').httpClient;
-}
-
-function headers() {
-    return {
-        Authorization: `Bearer ${Shopware.Service('loginService').getToken()}`,
-    };
 }
 
 /**
@@ -61,14 +42,6 @@ function fuzzyScore(needle: string, haystack: string): number | null {
         pos = next;
     }
     return score;
-}
-
-function errorDetail(error: any): string {
-    return (
-        error?.response?.data?.errors?.[0]?.detail ??
-        error?.message ??
-        String(error)
-    );
 }
 
 export default Shopware.Component.wrapComponentConfig({
@@ -190,9 +163,19 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     methods: {
-        localized(map: Record<string, string>, fallback: string): string {
-            const locale = Shopware.Store.get('session').currentLocale;
-            return map?.[locale] ?? map?.['en-GB'] ?? fallback;
+        localized,
+
+        detailRoute(item: Package) {
+            const [vendor, name] = item.name.split('/');
+            return {
+                name: 'aeon.composer.registry.detail',
+                params: { vendor, package: name },
+            };
+        },
+
+        // The grid ignores clicks on buttons, links and checkboxes, so actions keep working.
+        onRowClick(item: Package) {
+            this.$router.push(this.detailRoute(item));
         },
 
         async loadRegistries() {

@@ -26,7 +26,8 @@
             "empty": "Keine mit dieser Shopware-Version kompatiblen Erweiterungen in den eingerichteten Registries gefunden.",
             "searchPlaceholder": "Erweiterungen durchsuchen…",
             "buttonInstallSelected": "Auswahl installieren | 1 ausgewählte installieren | {count} ausgewählte installieren",
-            "noMatch": "Keine kompatible Erweiterung passt zur Suche."
+            "noMatch": "Keine kompatible Erweiterung passt zur Suche.",
+            "statusNotInstalled": "Nicht installiert"
         },
         "registries": {
             "title": "Registries",
@@ -45,6 +46,26 @@
         "convert": {
             "title": "In Registry-Verwaltung übernehmen",
             "text": "„{name}“ ({installed}) wird durch Version {version} aus der Registry ersetzt und per Composer installiert. Installationsstatus und Daten bleiben erhalten. Vom lokalen Ordner wird ein ZIP-Backup im privaten Dateispeicher des Plugins (replaced-plugins/) abgelegt, bevor er aus custom/plugins entfernt wird."
+        },
+        "detail": {
+            "infoTitle": "Informationen",
+            "changelogTitle": "Changelog",
+            "changelogEmpty": "Diese Version enthält keinen Changelog.",
+            "distError": "Das Paketarchiv konnte nicht gelesen werden:",
+            "installedMarker": "installiert",
+            "package": "Composer-Paket",
+            "status": "Status",
+            "installedVersion": "Installierte Version",
+            "availableVersion": "Verfügbare Version",
+            "noCompatible": "keine mit dieser Shopware-Version kompatibel",
+            "newestVersion": "Neueste Version (benötigt andere Shopware-Version)",
+            "releaseDate": "Veröffentlicht",
+            "installedAt": "Installiert am",
+            "upgradedAt": "Zuletzt aktualisiert",
+            "authors": "Autoren",
+            "license": "Lizenz",
+            "homepage": "Homepage",
+            "registry": "Registry"
         }
     }
 }

@@ -3,6 +3,7 @@
 namespace AeonComposerRegistry\Tests\Service;
 
 use AeonComposerRegistry\Service\PackageCatalog;
+use AeonComposerRegistry\Service\PackageDetails;
 use AeonComposerRegistry\Service\PluginConverter;
 use AeonComposerRegistry\Service\RegistryConfig;
 use Composer\Package\CompletePackage;
@@ -94,6 +95,39 @@ class RegistryTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $converter->convert('vendor/acme/foo', static function (): void {});
+    }
+
+    public function testParsesKeepAChangelogAndPicksTheLocalizedFile(): void
+    {
+        $releases = PackageDetails::parseChangelog(<<<'MD'
+            # Changelog
+
+            ## [Unreleased]
+
+            ## [0.2.0] - 2026-12-06
+
+            ### Added
+
+            - Fuzzy **search** in the `Management` tab,
+              wrapped onto a second line
+            - See [docs](https://example.com)
+
+            ## 0.1.0
+            - First release
+            MD);
+
+        static::assertSame([
+            ['version' => '0.2.0', 'date' => '2026-12-06', 'groups' => [
+                ['title' => 'Added', 'items' => ['Fuzzy search in the Management tab, wrapped onto a second line', 'See docs']],
+            ]],
+            ['version' => '0.1.0', 'date' => null, 'groups' => [['title' => null, 'items' => ['First release']]]],
+        ], $releases);
+
+        $files = ['' => 'default', 'de-DE' => 'deutsch'];
+        static::assertSame('deutsch', PackageDetails::chooseChangelog($files, 'de-DE'));
+        static::assertSame('default', PackageDetails::chooseChangelog($files, 'fr-FR'));
+        static::assertSame('english', PackageDetails::chooseChangelog(['en-GB' => 'english'], 'ja-JP'));
+        static::assertNull(PackageDetails::chooseChangelog([], 'de-DE'));
     }
 
     private static function package(string $version, string $core, string $type = PackageCatalog::PLUGIN_TYPE): CompletePackage

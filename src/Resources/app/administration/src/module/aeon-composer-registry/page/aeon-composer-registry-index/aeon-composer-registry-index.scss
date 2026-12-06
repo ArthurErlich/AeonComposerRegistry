@@ -24,6 +24,22 @@
         flex-grow: 1;
     }
 
+    &__packages .sw-data-grid__row {
+        cursor: pointer;
+    }
+
+    // Keyboard/screen-reader entry to the detail page; the whole row is clickable too.
+    &__name {
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-text-primary-default);
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
+    }
+
     &__form {
         padding: var(--scale-size-24) var(--scale-size-32);
     }

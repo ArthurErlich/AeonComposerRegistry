@@ -65,11 +65,18 @@
                     :is-record-selectable="isSelectable"
                     :show-actions="false"
                     identifier="name"
+                    class="aeon-composer-registry-index__packages"
+                    :rows-clickable="true"
                     @selection-change="onSelectionChange"
+                    @row-click="onRowClick"
                 >
                     <template #column-label="{ item }">
                         <div :title="localized(item.description, '')">
-                            <div><strong>{{ localized(item.label, item.name) }}</strong></div>
+                            <div>
+                                <router-link :to="detailRoute(item)" class="aeon-composer-registry-index__name">
+                                    {{ localized(item.label, item.name) }}
+                                </router-link>
+                            </div>
                             <div><small>{{ item.name }}</small></div>
                         </div>
                     </template>
