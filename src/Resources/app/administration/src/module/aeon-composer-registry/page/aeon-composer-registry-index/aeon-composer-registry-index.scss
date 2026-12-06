@@ -1,0 +1,30 @@
+// Same layout as core's sw-import-export-view-profiles: grid flush with the card edges,
+// search/actions in a sunken toolbar above it.
+.aeon-composer-registry-index {
+    .aeon-composer-registry-index__grid-card .mt-card__content {
+        padding: 0;
+    }
+
+    &__toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-16);
+        padding: var(--scale-size-24) var(--scale-size-32);
+        background-color: var(--color-elevation-surface-sunken);
+        border-bottom: 1px solid var(--color-border-secondary-default);
+    }
+
+    &__toolbar-row {
+        display: flex;
+        gap: var(--scale-size-16);
+        align-items: center;
+    }
+
+    &__search {
+        flex-grow: 1;
+    }
+
+    &__form {
+        padding: var(--scale-size-24) var(--scale-size-32);
+    }
+}

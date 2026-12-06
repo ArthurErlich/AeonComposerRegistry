@@ -8,24 +8,64 @@
 
     <template #content>
         <sw-card-view>
+            {% block aeon_composer_registry_index_tabs %}
+            <mt-tabs
+                position-identifier="aeon-composer-registry-index"
+                :default-item="activeTab"
+                :items="tabs"
+                :small="true"
+                :use-routes-for-extensions="false"
+                @new-item-active="activeTab = $event"
+            />
+            {% endblock %}
+
             {% block aeon_composer_registry_index_packages %}
-            <sw-card :title="$tc('aeon-composer-registry.packages.title')" :is-loading="isLoadingPackages">
-                <mt-banner
-                    v-for="(message, url) in registryErrors"
-                    :key="url"
-                    variant="critical"
-                    :title="url"
-                >
-                    {{ message }}
-                </mt-banner>
+            <mt-card
+                v-if="activeTab === 'management'"
+                class="aeon-composer-registry-index__grid-card"
+                position-identifier="aeon-composer-registry-index-packages"
+                :title="$tc('aeon-composer-registry.packages.title')"
+                :is-loading="isLoadingPackages"
+            >
+                <div class="aeon-composer-registry-index__toolbar">
+                    <mt-banner
+                        v-for="(message, url) in registryErrors"
+                        :key="url"
+                        variant="critical"
+                        :title="url"
+                    >
+                        {{ message }}
+                    </mt-banner>
+
+                    <div class="aeon-composer-registry-index__toolbar-row">
+                        <mt-search
+                            v-model="search"
+                            class="aeon-composer-registry-index__search"
+                            size="small"
+                            :placeholder="$tc('aeon-composer-registry.packages.searchPlaceholder')"
+                        />
+                        <mt-button
+                            v-if="canEdit"
+                            size="small"
+                            variant="primary"
+                            :disabled="installableSelection.length === 0 || busyPackage !== null"
+                            :is-loading="busyPackage !== null"
+                            @click="onRequire(installableSelection)"
+                        >
+                            {{ $tc('aeon-composer-registry.packages.buttonInstallSelected', installableSelection.length, { count: installableSelection.length }) }}
+                        </mt-button>
+                    </div>
+                </div>
 
                 <sw-data-grid
-                    :data-source="packages"
+                    :data-source="filteredPackages"
                     :columns="packageColumns"
                     :compact-mode="false"
-                    :show-selection="false"
+                    :show-selection="canEdit"
+                    :is-record-selectable="isSelectable"
                     :show-actions="false"
                     identifier="name"
+                    @selection-change="onSelectionChange"
                 >
                     <template #column-label="{ item }">
                         <div :title="localized(item.description, '')">
@@ -39,8 +79,7 @@
                     </template>
 
                     <template #column-latestVersion="{ item }">
-                        <span v-if="item.latestVersion">{{ item.latestVersion }}</span>
-                        <span v-else>–</span>
+                        {{ item.latestVersion }}
                         <div v-if="item.newestVersion !== item.latestVersion">
                             <small>{{ $tc('aeon-composer-registry.packages.incompatible', 0, { version: item.newestVersion }) }}</small>
                         </div>
@@ -50,26 +89,43 @@
                         <mt-button
                             v-if="canEdit && actionLabel(item)"
                             size="small"
-                            variant="primary"
+                            :variant="item.isLocal ? 'secondary' : 'primary'"
+                            :title="item.isLocal ? $tc('aeon-composer-registry.packages.statusLocalHelp') : undefined"
                             :is-loading="busyPackage === item.name"
                             :disabled="busyPackage !== null"
-                            @click="onRequire(item)"
+                            @click="onAction(item)"
                         >
                             {{ actionLabel(item) }}
                         </mt-button>
+                        <span v-else-if="item.isLocal" :title="$tc('aeon-composer-registry.packages.statusLocalHelp')">{{ $tc('aeon-composer-registry.packages.statusLocal') }}</span>
                         <span v-else-if="item.isActive">{{ $tc('aeon-composer-registry.packages.statusActive') }}</span>
                         <span v-else-if="item.isInstalled">{{ $tc('aeon-composer-registry.packages.statusInactive') }}</span>
                     </template>
 
                     <template #empty-state>
-                        {{ $tc('aeon-composer-registry.packages.empty') }}
+                        {{ $tc(search ? 'aeon-composer-registry.packages.noMatch' : 'aeon-composer-registry.packages.empty') }}
                     </template>
                 </sw-data-grid>
-            </sw-card>
+            </mt-card>
+
+            <sw-confirm-modal
+                v-if="convertCandidate"
+                :title="$tc('aeon-composer-registry.convert.title')"
+                :text="$tc('aeon-composer-registry.convert.text', 0, { name: localized(convertCandidate.label, convertCandidate.name), version: convertCandidate.latestVersion, installed: convertCandidate.installedVersion })"
+                @confirm="onConfirmConvert"
+                @cancel="convertCandidate = null"
+                @close="convertCandidate = null"
+            />
             {% endblock %}
 
             {% block aeon_composer_registry_index_registries %}
-            <sw-card :title="$tc('aeon-composer-registry.registries.title')" :is-loading="isLoadingRegistries">
+            <mt-card
+                v-if="activeTab === 'registries'"
+                class="aeon-composer-registry-index__grid-card"
+                position-identifier="aeon-composer-registry-index-registries"
+                :title="$tc('aeon-composer-registry.registries.title')"
+                :is-loading="isLoadingRegistries"
+            >
                 <sw-data-grid
                     :data-source="registries"
                     :columns="registryColumns"
@@ -92,7 +148,7 @@
                     </template>
                 </sw-data-grid>
 
-                <div v-if="canEdit" style="margin-top: 24px;">
+                <div v-if="canEdit" class="aeon-composer-registry-index__form">
                     <mt-text-field
                         v-model="form.url"
                         :label="$tc('aeon-composer-registry.registries.fieldUrl')"
@@ -112,7 +168,7 @@
                         {{ $tc('aeon-composer-registry.registries.buttonAdd') }}
                     </mt-button>
                 </div>
-            </sw-card>
+            </mt-card>
             {% endblock %}
         </sw-card-view>
     </template>

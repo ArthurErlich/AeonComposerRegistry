@@ -6,6 +6,9 @@ services:
 
     AeonComposerRegistry\Service\RegistryConfig: ~
     AeonComposerRegistry\Service\PackageCatalog: ~
+    AeonComposerRegistry\Service\PluginConverter:
+        arguments:
+            $aeonComposerRegistryFilesystemPrivate: '@aeon_composer_registry.filesystem.private'
 
     AeonComposerRegistry\Controller\RegistryController:
         public: true

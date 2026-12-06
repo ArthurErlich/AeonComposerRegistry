@@ -3,10 +3,13 @@
 namespace AeonComposerRegistry\Tests\Service;
 
 use AeonComposerRegistry\Service\PackageCatalog;
+use AeonComposerRegistry\Service\PluginConverter;
 use AeonComposerRegistry\Service\RegistryConfig;
 use Composer\Package\CompletePackage;
 use Composer\Package\Link;
 use Composer\Semver\VersionParser;
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
 
 class RegistryTest extends TestCase
@@ -23,6 +26,7 @@ class RegistryTest extends TestCase
 
         static::assertSame('2.0.0', $row['latestVersion']);
         static::assertSame('3.0.0', $row['newestVersion']);
+        static::assertSame('AcmeFoo', $row['technicalName']); // from extra.shopware-plugin-class
         static::assertNull(PackageCatalog::describe('acme/lib', [self::package('1.0.0', '~6.7.0', 'library')], '6.7.16.2'));
     }
 
@@ -56,11 +60,48 @@ class RegistryTest extends TestCase
         $config->add('http://insecure.example.com', null, null);
     }
 
+    public function testIgnoresPackagistAndShopwareConflictsButNotLookalikes(): void
+    {
+        static::assertTrue(RegistryConfig::isIgnored('https://shopware.github.io/conflicts/'));
+        static::assertTrue(RegistryConfig::isIgnored('https://shopware.github.io/conflicts'));
+        static::assertTrue(RegistryConfig::isIgnored('https://repo.packagist.org'));
+        static::assertFalse(RegistryConfig::isIgnored('https://shopware.github.io/conflicts-fork'));
+        static::assertFalse(RegistryConfig::isIgnored('https://git.example.com/api/packages/me/composer'));
+    }
+
+    public function testConvertMovesLocalPluginAsideAndRestoresItWhenRequireFails(): void
+    {
+        $dir = sys_get_temp_dir() . '/aeon-convert-' . bin2hex(random_bytes(4));
+        mkdir($dir . '/custom/plugins/AcmeFoo/src', 0777, true);
+        file_put_contents($dir . '/custom/plugins/AcmeFoo/src/AcmeFoo.php', '<?php // plugin');
+        $storage = new Filesystem(new InMemoryFilesystemAdapter());
+        $converter = new PluginConverter($dir, $storage);
+
+        try {
+            $converter->convert('custom/plugins/AcmeFoo/', static fn () => throw new \RuntimeException('composer failed'));
+            static::fail('require error must propagate');
+        } catch (\RuntimeException) {
+        }
+        static::assertFileExists($dir . '/custom/plugins/AcmeFoo/src/AcmeFoo.php'); // rolled back
+
+        $backup = $converter->convert('custom/plugins/AcmeFoo/', static function (): void {});
+        static::assertDirectoryDoesNotExist($dir . '/custom/plugins/AcmeFoo');
+        $zipPath = sys_get_temp_dir() . '/aeon-backup-' . bin2hex(random_bytes(4)) . '.zip';
+        file_put_contents($zipPath, $storage->read($backup));
+        $zip = new \ZipArchive();
+        $zip->open($zipPath);
+        static::assertSame('<?php // plugin', $zip->getFromName('src/AcmeFoo.php'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $converter->convert('vendor/acme/foo', static function (): void {});
+    }
+
     private static function package(string $version, string $core, string $type = PackageCatalog::PLUGIN_TYPE): CompletePackage
     {
         $parser = new VersionParser();
         $package = new CompletePackage('acme/foo', $parser->normalize($version), $version);
         $package->setType($type);
+        $package->setExtra(['shopware-plugin-class' => 'Acme\\Foo\\AcmeFoo']);
         $package->setRequires(['shopware/core' => new Link('acme/foo', 'shopware/core', $parser->parseConstraints($core), Link::TYPE_REQUIRE, $core)]);
 
         return $package;

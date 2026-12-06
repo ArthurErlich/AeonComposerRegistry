@@ -24,6 +24,13 @@ class PackageCatalog
     public const PLUGIN_TYPE = 'shopware-platform-plugin';
 
     /**
+     * This plugin itself: only ever offered an Update, and only when Composer manages it (vendor/).
+     * Safe because the require request loads no own classes after Composer swapped the files, and
+     * core's update route then runs the lifecycle in a fresh request with the new code.
+     */
+    public const SELF = 'arthurerlich/aeon-composer-registry';
+
+    /**
      * @param EntityRepository<PluginCollection> $pluginRepository
      */
     public function __construct(
@@ -63,8 +70,10 @@ class PackageCatalog
         $http = Factory::createHttpDownloader($io, $config);
 
         $installed = [];
+        $byTechnicalName = [];
         $plugins = $this->pluginRepository->search(new Criteria(), $context)->getEntities();
         foreach ($plugins as $plugin) {
+            $byTechnicalName[$plugin->getName()] = $plugin;
             if ($plugin->getComposerName() !== null) {
                 $installed[$plugin->getComposerName()] = $plugin;
             }
@@ -84,16 +93,22 @@ class PackageCatalog
                     if ($row === null) {
                         continue;
                     }
-                    $plugin = $installed[$name] ?? null;
-                    $packages[$name] = $row + [
+                    $plugin = $installed[$name] ?? $byTechnicalName[$row['technicalName'] ?? ''] ?? null;
+                    // Lives in custom/plugins: a plain require would leave Shopware on the local folder
+                    // and Composer's autoloader on vendor. Offered as "convert" (PluginConverter) instead.
+                    $isLocal = $plugin !== null && str_starts_with((string) $plugin->getPath(), 'custom/plugins/');
+                    $packages[$name] = [
                         'registry' => $registry['url'],
                         'technicalName' => $plugin?->getName(),
                         'installedVersion' => $plugin?->getVersion(),
                         'isInstalled' => $plugin?->getInstalledAt() !== null,
                         'isActive' => $plugin?->getActive() ?? false,
-                        'updateAvailable' => $plugin !== null && $row['latestVersion'] !== null
+                        'isLocal' => $isLocal,
+                        'isSelf' => $name === self::SELF,
+                        'updateAvailable' => !$isLocal && $plugin !== null && $plugin->getComposerName() === $name
+                            && $row['latestVersion'] !== null
                             && Comparator::greaterThan($row['latestVersion'], $plugin->getVersion()),
-                    ];
+                    ] + $row;
                 }
             } catch (\Throwable $e) {
                 $errors[$registry['url']] = $e->getMessage();
@@ -134,9 +149,11 @@ class PackageCatalog
 
         $shown = $latest ?? $versions[0];
         $extra = $shown->getExtra();
+        $class = $extra['shopware-plugin-class'] ?? null;
 
         return [
             'name' => $name,
+            'technicalName' => \is_string($class) ? substr((string) strrchr('\\' . $class, '\\'), 1) : null,
             'label' => $extra['label'] ?? [],
             'description' => $extra['description'] ?? [],
             'latestVersion' => $latest?->getPrettyVersion(),
