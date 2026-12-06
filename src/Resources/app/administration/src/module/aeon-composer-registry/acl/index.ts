@@ -9,7 +9,10 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         },
         editor: {
             // Installing code: needs core's plugin maintenance right as well.
-            privileges: ['aeon_composer_registry.editor', 'system.plugin_maintain'],
+            privileges: [
+                'aeon_composer_registry.editor',
+                'system.plugin_maintain',
+            ],
             dependencies: ['aeon_composer_registry.viewer'],
         },
     },

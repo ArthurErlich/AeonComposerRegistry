@@ -27,11 +27,17 @@ function http() {
 }
 
 function headers() {
-    return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+    return {
+        Authorization: `Bearer ${Shopware.Service('loginService').getToken()}`,
+    };
 }
 
 function errorDetail(error: any): string {
-    return error?.response?.data?.errors?.[0]?.detail ?? error?.message ?? String(error);
+    return (
+        error?.response?.data?.errors?.[0]?.detail ??
+        error?.message ??
+        String(error)
+    );
 }
 
 export default Shopware.Component.wrapComponentConfig({
@@ -57,17 +63,49 @@ export default Shopware.Component.wrapComponentConfig({
     computed: {
         registryColumns() {
             return [
-                { property: 'url', label: this.$tc('aeon-composer-registry.registries.columnUrl'), primary: true },
-                { property: 'hasAuth', label: this.$tc('aeon-composer-registry.registries.columnAuth') },
+                {
+                    property: 'url',
+                    label: this.$tc(
+                        'aeon-composer-registry.registries.columnUrl'
+                    ),
+                    primary: true,
+                },
+                {
+                    property: 'hasAuth',
+                    label: this.$tc(
+                        'aeon-composer-registry.registries.columnAuth'
+                    ),
+                },
             ];
         },
 
         packageColumns() {
             return [
-                { property: 'label', label: this.$tc('aeon-composer-registry.packages.columnName'), primary: true },
-                { property: 'installedVersion', label: this.$tc('aeon-composer-registry.packages.columnInstalled') },
-                { property: 'latestVersion', label: this.$tc('aeon-composer-registry.packages.columnLatest') },
-                { property: 'status', label: this.$tc('aeon-composer-registry.packages.columnStatus') },
+                {
+                    property: 'label',
+                    label: this.$tc(
+                        'aeon-composer-registry.packages.columnName'
+                    ),
+                    primary: true,
+                },
+                {
+                    property: 'installedVersion',
+                    label: this.$tc(
+                        'aeon-composer-registry.packages.columnInstalled'
+                    ),
+                },
+                {
+                    property: 'latestVersion',
+                    label: this.$tc(
+                        'aeon-composer-registry.packages.columnLatest'
+                    ),
+                },
+                {
+                    property: 'status',
+                    label: this.$tc(
+                        'aeon-composer-registry.packages.columnStatus'
+                    ),
+                },
             ];
         },
 
@@ -90,7 +128,9 @@ export default Shopware.Component.wrapComponentConfig({
         async loadRegistries() {
             this.isLoadingRegistries = true;
             try {
-                const { data } = await http().get(`${BASE}/registries`, { headers: headers() });
+                const { data } = await http().get(`${BASE}/registries`, {
+                    headers: headers(),
+                });
                 this.registries = data.registries;
             } finally {
                 this.isLoadingRegistries = false;
@@ -100,7 +140,9 @@ export default Shopware.Component.wrapComponentConfig({
         async loadPackages() {
             this.isLoadingPackages = true;
             try {
-                const { data } = await http().get(`${BASE}/packages`, { headers: headers() });
+                const { data } = await http().get(`${BASE}/packages`, {
+                    headers: headers(),
+                });
                 this.packages = data.packages;
                 this.registryErrors = data.errors;
             } catch (error) {
@@ -112,7 +154,11 @@ export default Shopware.Component.wrapComponentConfig({
 
         async onAddRegistry() {
             try {
-                const { data } = await http().post(`${BASE}/registries`, this.form, { headers: headers() });
+                const { data } = await http().post(
+                    `${BASE}/registries`,
+                    this.form,
+                    { headers: headers() }
+                );
                 this.registries = data.registries;
                 this.form = { url: '', username: '', token: '' };
                 await this.loadPackages();
@@ -122,7 +168,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async onRemoveRegistry(url: string) {
-            const { data } = await http().post(`${BASE}/registries/remove`, { url }, { headers: headers() });
+            const { data } = await http().post(
+                `${BASE}/registries/remove`,
+                { url },
+                { headers: headers() }
+            );
             this.registries = data.registries;
             await this.loadPackages();
         },
@@ -132,7 +182,9 @@ export default Shopware.Component.wrapComponentConfig({
                 return null;
             }
             if (!item.technicalName || !item.isInstalled) {
-                return this.$tc('aeon-composer-registry.packages.buttonInstall');
+                return this.$tc(
+                    'aeon-composer-registry.packages.buttonInstall'
+                );
             }
             if (item.updateAvailable) {
                 return this.$tc('aeon-composer-registry.packages.buttonUpdate');
@@ -150,14 +202,24 @@ export default Shopware.Component.wrapComponentConfig({
                 const { data } = await http().post(
                     `${BASE}/require`,
                     { package: item.name, version: item.latestVersion },
-                    { headers: headers(), timeout: 0 },
+                    { headers: headers(), timeout: 0 }
                 );
                 const name = data.technicalName as string;
                 if (!data.isInstalled) {
-                    await this.extensionStoreActionService.installExtension(name, 'plugin');
-                    await this.extensionStoreActionService.activateExtension(name, 'plugin');
+                    await this.extensionStoreActionService.installExtension(
+                        name,
+                        'plugin'
+                    );
+                    await this.extensionStoreActionService.activateExtension(
+                        name,
+                        'plugin'
+                    );
                 } else if (item.updateAvailable) {
-                    await this.extensionStoreActionService.updateExtension(name, 'plugin', false);
+                    await this.extensionStoreActionService.updateExtension(
+                        name,
+                        'plugin',
+                        false
+                    );
                 }
                 // New plugin code (admin bundles, menu entries) only shows after a reload.
                 window.location.reload();

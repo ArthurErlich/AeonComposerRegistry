@@ -2,7 +2,10 @@ import './acl';
 import deDE from './snippet/de-DE.json';
 import enGB from './snippet/en-GB.json';
 
-Shopware.Component.register('aeon-composer-registry-index', () => import('./page/aeon-composer-registry-index'));
+Shopware.Component.register(
+    'aeon-composer-registry-index',
+    () => import('./page/aeon-composer-registry-index')
+);
 
 Shopware.Module.register('aeon-composer-registry', {
     type: 'plugin',
@@ -28,10 +31,12 @@ Shopware.Module.register('aeon-composer-registry', {
         },
     },
 
-    settingsItem: [{
-        group: 'plugins',
-        to: 'aeon.composer.registry.index',
-        icon: 'regular-plug',
-        privilege: 'aeon_composer_registry.viewer',
-    }],
+    settingsItem: [
+        {
+            group: 'plugins',
+            to: 'aeon.composer.registry.index',
+            icon: 'regular-plug',
+            privilege: 'aeon_composer_registry.viewer',
+        },
+    ],
 });
