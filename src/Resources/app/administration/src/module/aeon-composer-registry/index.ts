@@ -1,6 +1,6 @@
 import './acl';
-import deDE from './snippet/de-DE.json';
-import enGB from './snippet/en-GB.json';
+import deDE from './snippet/de.json';
+import enGB from './snippet/en.json';
 
 Shopware.Component.register(
     'aeon-composer-registry-index',
