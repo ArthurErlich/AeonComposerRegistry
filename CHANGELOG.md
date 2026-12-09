@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09
+
+### Added
+
+- Renovate configuration (`renovate.json`): composer manager, Shopware group rule pinned to `~6.7.0`, automerge for minor/patch gated by CI, grouped major updates for review.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
