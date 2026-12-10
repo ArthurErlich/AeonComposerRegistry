@@ -54,6 +54,9 @@ class RegistryConfig
         if (filter_var($url, \FILTER_VALIDATE_URL) === false || parse_url($url, \PHP_URL_SCHEME) !== 'https') {
             throw new \InvalidArgumentException('Registry URL must be a valid https:// URL.');
         }
+        if (self::isIgnored($url)) {
+            throw new \InvalidArgumentException('This repository (Packagist / Shopware conflicts) is built in and cannot be managed here.');
+        }
 
         $repos = $this->readRepositories();
         if (!\in_array($url, array_map(static fn ($r) => \is_object($r) ? rtrim((string) ($r->url ?? ''), '/') : null, $repos), true)) {
@@ -118,12 +121,18 @@ class RegistryConfig
     private function readRepositories(): array
     {
         $repos = $this->readComposer()->repositories ?? [];
-        if (!\is_array($repos)) {
-            // ponytail: keyed-object `repositories` form is not supported, the project uses the list form
-            throw new \RuntimeException('composer.json "repositories" must be a list.');
+        if (\is_array($repos)) {
+            return $repos;
         }
 
-        return $repos;
+        // Keyed form (`{"name": {...}, "packagist.org": false}`, what `composer config repositories.x` writes):
+        // normalize to the list form; the next write stores it as a list. `false` entries keep their key.
+        $list = [];
+        foreach ((array) $repos as $name => $repo) {
+            $list[] = $repo === false ? (object) [$name => false] : $repo;
+        }
+
+        return $list;
     }
 
     /**
