@@ -6,6 +6,7 @@ services:
 
     AeonComposerRegistry\Service\RegistryConfig: ~
     AeonComposerRegistry\Service\PackageCatalog: ~
+    AeonComposerRegistry\Service\ComposerAudit: ~
     AeonComposerRegistry\Service\PackageDetails:
         arguments:
             $cache: '@cache.object'

@@ -2,10 +2,12 @@
 
 namespace AeonComposerRegistry\Controller;
 
+use AeonComposerRegistry\Service\ComposerAudit;
 use AeonComposerRegistry\Service\PackageCatalog;
 use AeonComposerRegistry\Service\PackageDetails;
 use AeonComposerRegistry\Service\PluginConverter;
 use AeonComposerRegistry\Service\RegistryConfig;
+use Composer\InstalledVersions;
 use Composer\IO\NullIO;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -15,6 +17,7 @@ use Shopware\Core\Framework\Plugin\Composer\CommandExecutor;
 use Shopware\Core\Framework\Plugin\PluginCollection;
 use Shopware\Core\Framework\Plugin\PluginService;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
+use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -47,6 +50,7 @@ class RegistryController
         private readonly CommandExecutor $composer,
         private readonly PluginService $pluginService,
         private readonly EntityRepository $pluginRepository,
+        private readonly ComposerAudit $audit,
     ) {
     }
 
@@ -149,7 +153,11 @@ class RegistryController
             return new JsonResponse(['errors' => [['detail' => 'This plugin is not installed via Composer and cannot update itself.']]], Response::HTTP_BAD_REQUEST);
         }
 
-        $this->composerRequire($package, (string) $request->request->get('version'));
+        try {
+            $this->composerRequire($package, (string) $request->request->get('version'));
+        } catch (ShopwareHttpException $e) {
+            return $this->composerFailure($e);
+        }
 
         return $this->result($package, $context);
     }
@@ -188,6 +196,8 @@ class RegistryController
             );
         } catch (\InvalidArgumentException $e) {
             return new JsonResponse(['errors' => [['detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
+        } catch (ShopwareHttpException $e) {
+            return $this->composerFailure($e);
         }
 
         return $this->result($package, $context, ['backup' => $backup]);
@@ -224,6 +234,28 @@ class RegistryController
         ignore_user_abort(true);
 
         $this->composer->require($package . ':^' . ltrim($version, 'v'), $package);
+    }
+
+    /**
+     * Core's exception message is the whole Composer log. If the audit names insecure locked packages
+     * (Composer blocks those while resolving), the admin gets that list; otherwise the log as before.
+     */
+    private function composerFailure(ShopwareHttpException $e): JsonResponse
+    {
+        $output = $e->getParameters()['output'] ?? null;
+        if (!\is_string($output)) {
+            throw $e;
+        }
+
+        $detail = ComposerAudit::describe(
+            $this->audit->advisories(),
+            static fn (string $package): ?string => InstalledVersions::isInstalled($package) ? InstalledVersions::getPrettyVersion($package) : null,
+        );
+
+        return new JsonResponse(
+            ['errors' => [['detail' => $detail ?? $e->getMessage(), 'meta' => ['output' => $output]]]],
+            Response::HTTP_BAD_REQUEST,
+        );
     }
 
     /**

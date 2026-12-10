@@ -2,6 +2,7 @@
 
 namespace AeonComposerRegistry\Tests\Service;
 
+use AeonComposerRegistry\Service\ComposerAudit;
 use AeonComposerRegistry\Service\PackageCatalog;
 use AeonComposerRegistry\Service\PackageDetails;
 use AeonComposerRegistry\Service\PluginConverter;
@@ -59,6 +60,29 @@ class RegistryTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $config->add('http://insecure.example.com', null, null);
+    }
+
+    public function testAddNormalizesKeyedRepositoriesAndRejectsPackagist(): void
+    {
+        $dir = sys_get_temp_dir() . '/aeon-registry-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        file_put_contents($dir . '/composer.json', json_encode(['repositories' => [
+            'plugins' => ['type' => 'path', 'url' => 'custom/plugins/*'],
+            'packagist.org' => false,
+        ]]));
+
+        $config = new RegistryConfig($dir);
+        $config->add('https://git.example.com/api/packages/me/composer', null, null);
+
+        $composer = json_decode((string) file_get_contents($dir . '/composer.json'), true);
+        static::assertSame([
+            ['type' => 'path', 'url' => 'custom/plugins/*'],
+            ['packagist.org' => false],
+            ['type' => 'composer', 'url' => 'https://git.example.com/api/packages/me/composer'],
+        ], $composer['repositories']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $config->add('https://repo.packagist.org', null, null);
     }
 
     public function testIgnoresPackagistAndShopwareConflictsButNotLookalikes(): void
@@ -128,6 +152,17 @@ class RegistryTest extends TestCase
         static::assertSame('default', PackageDetails::chooseChangelog($files, 'fr-FR'));
         static::assertSame('english', PackageDetails::chooseChangelog(['en-GB' => 'english'], 'ja-JP'));
         static::assertNull(PackageDetails::chooseChangelog([], 'de-DE'));
+    }
+
+    public function testDescribesAuditAdvisories(): void
+    {
+        $advisories = json_decode('{"swag/paypal": [{"advisoryId": "PKSA-j2kt-s1z2-f6dk", "packageName": "swag/paypal", "affectedVersions": ">=10.0.0,<10.8.1", "title": "Order id injection", "link": "https://example.test/a"}]}', true);
+
+        static::assertSame(
+            'Composer blocks package versions with known security advisories, the likely cause here. Update these installed packages first: swag/paypal 10.6.0: Order id injection (PKSA-j2kt-s1z2-f6dk, https://example.test/a)',
+            ComposerAudit::describe($advisories, static fn (): string => '10.6.0'),
+        );
+        static::assertNull(ComposerAudit::describe([], static fn (): ?string => null));
     }
 
     private static function package(string $version, string $core, string $type = PackageCatalog::PLUGIN_TYPE): CompletePackage

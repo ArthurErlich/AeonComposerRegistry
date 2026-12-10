@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-10
+
+### Changed
+
+- A failed install/update now names root packages with known security advisories (from `composer audit --direct --format=json`) instead of showing the raw Composer log; Composer 2.9+ refuses to resolve those. Otherwise the Composer message is shown as before; the full log stays in the response under `meta.output`.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
