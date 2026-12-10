@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A failed install/update now names root packages with known security advisories (from `composer audit --direct --format=json`) instead of showing the raw Composer log; Composer 2.9+ refuses to resolve those. Otherwise the Composer message is shown as before; the full log stays in the response under `meta.output`.
 
+### Fixed
+
+- Registries tab works with the keyed `repositories` form in composer.json (what `composer config repositories.<name>` writes) instead of failing with "must be a list"; it is rewritten as a list on the next change.
+- Packagist and the Shopware conflicts repository can no longer be added as registries.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
