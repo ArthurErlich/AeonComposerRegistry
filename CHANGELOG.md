@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Registries tab works with the keyed `repositories` form in composer.json (what `composer config repositories.<name>` writes) instead of failing with "must be a list"; it is rewritten as a list on the next change.
+- Registries tab works with the keyed `repositories` form in composer.json instead of failing with "must be a list". Adding/removing goes through Composer's own `addRepository`/`removeRepository` (same as `composer config repositories.<name>`), so repository names are kept: keyed entries become list entries with a `name` field (Composer 2.9+ format), new registries are named like Composer names unnamed ones (URL without scheme).
 - Packagist and the Shopware conflicts repository can no longer be added as registries.
 
 ## [0.2.0] - 2026-12-06

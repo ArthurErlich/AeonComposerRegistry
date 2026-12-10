@@ -58,10 +58,9 @@ class RegistryConfig
             throw new \InvalidArgumentException('This repository (Packagist / Shopware conflicts) is built in and cannot be managed here.');
         }
 
-        $repos = $this->readRepositories();
-        if (!\in_array($url, array_map(static fn ($r) => \is_object($r) ? rtrim((string) ($r->url ?? ''), '/') : null, $repos), true)) {
-            $repos[] = (object) ['type' => 'composer', 'url' => $url];
-            $this->writeRepositories($repos);
+        if ($this->find($url) === null) {
+            // Composer's own default name for an unnamed repository (RepositoryFactory::generateRepositoryName).
+            $this->composerSource()->addRepository((string) preg_replace('{^https?://}i', '', $url), ['type' => 'composer', 'url' => $url]);
         }
 
         if ($token !== null && $token !== '') {
@@ -74,10 +73,22 @@ class RegistryConfig
 
     public function remove(string $url): void
     {
-        $this->writeRepositories(array_values(array_filter(
-            $this->readRepositories(),
-            static fn ($r) => !(\is_object($r) && ($r->type ?? null) === 'composer' && rtrim((string) ($r->url ?? ''), '/') === rtrim($url, '/')),
-        )));
+        $entry = $this->find($url);
+        if ($entry !== null && $entry[0] !== null && !is_numeric($entry[0])) {
+            $this->composerSource()->removeRepository($entry[0]);
+        } elseif ($entry !== null) {
+            // Unnamed list entry (written by 0.2.0 or by hand) or a numeric key, which Composer's
+            // removeRepository() silently skips (int/string compare): drop it directly, form unchanged.
+            $repos = $this->readComposer()->repositories;
+            if (\is_object($repos)) {
+                unset($repos->{$entry[1]});
+            } else {
+                unset($repos[$entry[1]]);
+                $repos = array_values($repos);
+            }
+            $source = $this->composerSource();
+            (array) $repos === [] ? $source->removeProperty('repositories') : $source->addProperty('repositories', $repos);
+        }
 
         // Drop credentials only when no other registry still lives on that host.
         $host = self::host($url);
@@ -116,35 +127,34 @@ class RegistryConfig
     }
 
     /**
-     * @return list<mixed>
+     * The `composer` repository with this URL as [name, index], in either composer.json form: keyed
+     * (`{"name": {...}}`) or list, whose entries carry the name in a `name` field since Composer 2.9.
+     *
+     * @return array{0: ?string, 1: int|string}|null
      */
-    private function readRepositories(): array
+    private function find(string $url): ?array
     {
         $repos = $this->readComposer()->repositories ?? [];
-        if (\is_array($repos)) {
-            return $repos;
+        foreach ($repos as $index => $repo) {
+            if (\is_object($repo) && ($repo->type ?? null) === 'composer' && rtrim((string) ($repo->url ?? ''), '/') === rtrim($url, '/')) {
+                // Keyed form: every key is a name, numeric ones ("0") included.
+                $name = \is_object($repos) ? (string) $index : ($repo->name ?? null);
+
+                return [\is_string($name) ? $name : null, $index];
+            }
         }
 
-        // Keyed form (`{"name": {...}, "packagist.org": false}`, what `composer config repositories.x` writes):
-        // normalize to the list form; the next write stores it as a list. `false` entries keep their key.
-        $list = [];
-        foreach ((array) $repos as $name => $repo) {
-            $list[] = $repo === false ? (object) [$name => false] : $repo;
-        }
-
-        return $list;
+        return null;
     }
 
     /**
-     * Replaces only the `repositories` key through Composer's own manipulator (same path as
-     * `composer config`), so the rest of composer.json keeps its formatting.
-     *
-     * @param list<mixed> $repositories
+     * Same manipulator as `composer config repositories.<name>`: named entries stay findable by name
+     * and the rest of composer.json keeps its formatting. Composer turns a keyed form into a list
+     * with `name` fields on the first write.
      */
-    private function writeRepositories(array $repositories): void
+    private function composerSource(): JsonConfigSource
     {
-        $source = new JsonConfigSource(new JsonFile($this->projectDir . '/composer.json'));
-        $repositories === [] ? $source->removeProperty('repositories') : $source->addProperty('repositories', $repositories);
+        return new JsonConfigSource(new JsonFile($this->projectDir . '/composer.json'));
     }
 
     /**
