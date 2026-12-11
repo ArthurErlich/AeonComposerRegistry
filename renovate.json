@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", ":dependencyDashboard"],
+  "enabledManagers": ["composer"],
+  "baseBranchPatterns": ["main", "main-sw-*"],
+  "minimumReleaseAge": "7 days",
+  "platformAutomerge": true,
+  "automergeStrategy": "squash",
+  "packageRules": [
+    {
+      "description": "Shopware stack updates together, pinned to the supported line. A Shopware constraint change is a MAJOR bump (see README versioning rule), so it is never automerged.",
+      "matchPackageNames": ["shopware/*", "*/*shopware*"],
+      "groupName": "shopware",
+      "allowedVersions": "~6.7.0"
+    },
+    { "matchUpdateTypes": ["major"], "groupName": "major updates", "reviewers": ["haylan"] },
+    { "matchUpdateTypes": ["minor", "patch"], "automerge": true }
+  ],
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 4am on monday"] },
+  "vulnerabilityAlerts": { "labels": ["security"], "prPriority": 10 }
+}
