@@ -7,15 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-12-09
-
-### Added
-
-- Renovate configuration (`renovate.json`): composer manager, Shopware group rule pinned to `~6.7.0`, automerge for minor/patch gated by CI, grouped major updates for review.
+## [0.2.2] - 2026-12-11
 
 ### Changed
 
+- Renovate configuration (`renovate.json`): composer manager, Shopware group rule pinned to `~6.7.0`, automerge for minor/patch gated by CI, grouped major updates for review.
 - README: versioning rule (Shopware compatibility change = MAJOR bump).
+
+## [0.2.1] - 2026-12-10
+
+### Changed
+
+- A failed install/update now names root packages with known security advisories (from `composer audit --direct --format=json`) instead of showing the raw Composer log; Composer 2.9+ refuses to resolve those. Otherwise the Composer message is shown as before; the full log stays in the response under `meta.output`.
+
+### Fixed
+
+- Registries tab works with the keyed `repositories` form in composer.json instead of failing with "must be a list". Adding/removing goes through Composer's own `addRepository`/`removeRepository` (same as `composer config repositories.<name>`), so repository names are kept: keyed entries become list entries with a `name` field (Composer 2.9+ format), new registries are named like Composer names unnamed ones (URL without scheme).
+- Packagist and the Shopware conflicts repository can no longer be added as registries.
 
 ## [0.2.0] - 2026-12-06
 
